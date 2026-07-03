@@ -1,0 +1,33 @@
+#! /bin/sh
+set -e
+
+PIDFILE=/var/run/nfc-ble-authd.pid
+DAEMON=/usr/bin/nfc-ble-authd
+
+test -x $DAEMON || exit 0
+
+case "$1" in
+  start)
+	echo "Starting nfc-ble-authd"
+	start-stop-daemon -S -b -m -p $PIDFILE -x $DAEMON
+	;;
+  stop)
+	echo "Stopping nfc-ble-authd"
+	start-stop-daemon -K -p $PIDFILE
+	;;
+  restart)
+	echo "Restarting nfc-ble-authd"
+	start-stop-daemon -K -p $PIDFILE --oknodo
+	sleep 1
+	start-stop-daemon -S -b -m -p $PIDFILE -x $DAEMON
+	;;
+  status)
+	status $DAEMON
+	exit $?
+	;;
+  *)
+	echo "Usage: /etc/init.d/nfc-ble-authd {start|stop|restart|status}"
+	exit 1
+esac
+
+exit 0
