@@ -1,0 +1,58 @@
+#!/bin/sh
+#
+# Loads the Alcatraz M4 firmware into remoteproc at boot and blocks until
+# it reports "running" before returning - this init script's start
+# priority is set lower than nfc-ble-authd's (see the recipe), so
+# sysvinit runs this one first and waits for it to finish before starting
+# nfc-ble-authd. That guarantees the RPMsg bus (and /dev/rpmsg_ctrl0) is
+# already up by the time nfc-ble-authd tries to create its endpoint,
+# instead of the two racing against each other on every boot.
+
+FIRMWARE_NAME=STM32MP157_M4_Alcatraz.elf
+REMOTEPROC=/sys/class/remoteproc/remoteproc0
+WAIT_TIMEOUT_S=10
+
+wait_for_running() {
+	waited=0
+	while [ "$(cat $REMOTEPROC/state)" != "running" ] && [ $waited -lt $WAIT_TIMEOUT_S ]; do
+		sleep 1
+		waited=$((waited + 1))
+	done
+}
+
+case "$1" in
+  start)
+	if [ ! -e /lib/firmware/$FIRMWARE_NAME ]; then
+		echo "m4-alcatraz-load: $FIRMWARE_NAME not found in /lib/firmware, skipping M4 load" > /dev/kmsg
+		exit 0
+	fi
+
+	echo "Loading M4 firmware: $FIRMWARE_NAME"
+	echo -n $FIRMWARE_NAME > $REMOTEPROC/firmware
+	echo start > $REMOTEPROC/state
+
+	wait_for_running
+	if [ "$(cat $REMOTEPROC/state)" = "running" ]; then
+		echo "m4-alcatraz-load: M4 firmware running" > /dev/kmsg
+	else
+		echo "m4-alcatraz-load: M4 did not reach running state within ${WAIT_TIMEOUT_S}s" > /dev/kmsg
+	fi
+	;;
+  stop)
+	if [ "$(cat $REMOTEPROC/state)" = "running" ]; then
+		echo "Stopping M4 firmware"
+		echo stop > $REMOTEPROC/state
+	fi
+	;;
+  restart)
+	$0 stop
+	sleep 1
+	$0 start
+	;;
+  *)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac
+
+exit 0

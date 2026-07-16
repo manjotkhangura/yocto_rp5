@@ -1,0 +1,28 @@
+#!/bin/sh
+#
+# Unblocks the Bluetooth radio via rfkill at boot, before bluetoothd starts
+# (see the recipe for the priority ordering vs. bluez5's own init script).
+# Without this, the adapter comes up soft-blocked on every boot and BlueZ's
+# AutoEnable can't power it on - StartDiscovery/StopDiscovery then fail
+# with "org.bluez.Error.NotReady" for anything that scans over D-Bus, e.g.
+# nfc-ble-authd.
+
+case "$1" in
+  start)
+	echo "Unblocking Bluetooth rfkill"
+	rfkill unblock bluetooth
+	;;
+  stop)
+	# Deliberately a no-op: leave the radio unblocked on shutdown/reboot
+	# rather than re-blocking it.
+	;;
+  restart)
+	$0 start
+	;;
+  *)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac
+
+exit 0
